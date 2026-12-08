@@ -1,6 +1,6 @@
 # Maintainer: Vignesh Balaji <0836balaji@gmail.com>
 pkgname=cashon-bin
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="Personal finance and budget manager (Cashon)"
 arch=('x86_64')

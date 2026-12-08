@@ -15,7 +15,7 @@ RESET="\033[0m"
 
 APP_ID="com.budget.tracker_app"
 APP_NAME="Cashon"
-VERSION="${VERSION:-1.0.0}"
+VERSION="${VERSION:-1.1.0}"
 RUNTIME_VER="${RUNTIME_VER:-24.08}"
 
 # Locate workspace root

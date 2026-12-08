@@ -226,8 +226,8 @@ int parseVersionInt(String versionString) {
 }
 
 String getVersionString() {
-  String version = "1.0.0";
-  String buildNumber = "1";
+  String version = "1.1.0";
+  String buildNumber = "2";
   if (packageInfoGlobal?.version != null &&
       packageInfoGlobal!.version.isNotEmpty &&
       packageInfoGlobal!.version != "5.4.3") {
