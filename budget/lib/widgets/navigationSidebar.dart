@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
-import 'package:budget/pages/editCategoriesPage.dart';
+import 'package:budget/pages/accountsPage.dart';
 import 'package:budget/pages/exchangeRatesPage.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/navBarIconsData.dart';
@@ -19,9 +19,6 @@ import 'package:flutter/material.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/pocketbaseService.dart';
-import 'package:budget/struct/pocketbaseSync.dart';
-import 'package:budget/widgets/globalSnackbar.dart';
-import 'package:budget/widgets/openSnackbar.dart';
 import 'package:timer_builder/timer_builder.dart';
 
 // returns 0 if no navigation sidebar should be shown
@@ -93,7 +90,7 @@ class NavigationSidebarState extends State<NavigationSidebar> {
     updateSettings(
         "expandedNavigationSidebar",
         appStateSettings["expandedNavigationSidebar"],
-        updateGlobalState: true);
+        updateGlobalState: false);
   }
 
   void setSelectedIndex(index) {
@@ -117,49 +114,66 @@ class NavigationSidebarState extends State<NavigationSidebar> {
         // Remove any open context menus when sidebar clicked
         ContextMenuController.removeAny();
       },
-      child: AnimatedContainer(
-        duration: appStateSettings["appAnimations"] != AppAnimations.all.index
-            ? Duration.zero
-            : Duration(milliseconds: 250),
-        curve: Curves.easeInOutCubic,
-        width: getWidthNavigationSidebar(context),
-        child: ClipRect(
-          child: Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.background,
-            border: BorderDirectional(
-              end: BorderSide(
-                color: appStateSettings["materialYou"]
-                    ? dynamicPastel(context,
-                        Theme.of(context).colorScheme.secondaryContainer,
-                        amountLight: 0, amountDark: 0.6)
-                    : getColor(context, "lightDarkAccent"),
-                width: 3,
-              ),
-            ),
-          ),
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(
-                start: MediaQuery.viewPaddingOf(context).left),
-            child: IgnorePointer(
-              ignoring: appStateSettings["hasOnboarded"] == false ||
-                  lockAppWaitForRestart == true,
-              child: AnimatedOpacity(
-                duration: Duration(milliseconds: 500),
-                opacity: appStateSettings["hasOnboarded"] == false ||
-                        lockAppWaitForRestart == true
-                    ? 0.3
-                    : 1,
-                child: SingleChildScrollView(
-                  child: IntrinsicHeight(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: MediaQuery.sizeOf(context).height,
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: getWidthNavigationSidebar(context),
+          child: ClipRect(
+          child: Builder(
+            builder: (context) {
+              final bool isDesktopOrWebShell = kIsWeb ||
+                  (!kIsWeb && (Platform.isWindows || Platform.isLinux));
+              final bool isDark =
+                  Theme.of(context).brightness == Brightness.dark;
+              final Color shellBg = isDark
+                  ? const Color(0xFF0F1115)
+                  : const Color(0xFFE8EBF0);
+              return Container(
+                decoration: isDesktopOrWebShell
+                    ? BoxDecoration(color: shellBg)
+                    : BoxDecoration(
+                        color: Theme.of(context).colorScheme.background,
+                        border: BorderDirectional(
+                          end: BorderSide(
+                            color: appStateSettings["materialYou"]
+                                ? dynamicPastel(
+                                    context,
+                                    Theme.of(context)
+                                        .colorScheme
+                                        .secondaryContainer,
+                                    amountLight: 0,
+                                    amountDark: 0.6)
+                                : getColor(context, "lightDarkAccent"),
+                            width: 3,
+                          ),
+                        ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(
+                      start: MediaQuery.viewPaddingOf(context).left),
+                  child: IgnorePointer(
+                    ignoring: appStateSettings["hasOnboarded"] == false ||
+                        lockAppWaitForRestart == true,
+                    child: AnimatedOpacity(
+                      duration: Duration(milliseconds: 500),
+                      opacity: appStateSettings["hasOnboarded"] == false ||
+                              lockAppWaitForRestart == true
+                          ? 0.3
+                          : 1,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          return ScrollConfiguration(
+                            behavior: ScrollConfiguration.of(context)
+                                .copyWith(scrollbars: false),
+                            child: SingleChildScrollView(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: constraints.maxHeight,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  mainAxisSize: MainAxisSize.min,
                         children: [
                           SizedBox(height: MediaQuery.paddingOf(context).top),
                           Column(
@@ -168,12 +182,7 @@ class NavigationSidebarState extends State<NavigationSidebar> {
                             children: [
                               Opacity(
                                 opacity: 0.7,
-                                child: AnimatedPadding(
-                                  duration: appStateSettings["appAnimations"] !=
-                                          AppAnimations.all.index
-                                      ? Duration.zero
-                                      : Duration(milliseconds: 250),
-                                  curve: Curves.easeInOutCubic,
+                                child: Padding(
                                   padding: EdgeInsetsDirectional.only(
                                     bottom: appStateSettings[
                                             "expandedNavigationSidebar"]
@@ -188,28 +197,24 @@ class NavigationSidebarState extends State<NavigationSidebar> {
                                         ? 0
                                         : 7,
                                   ),
-                                  child: AnimatedRotation(
-                                    duration:
-                                        appStateSettings["appAnimations"] !=
-                                                AppAnimations.all.index
-                                            ? Duration.zero
-                                            : Duration(milliseconds: 250),
-                                    turns: appStateSettings[
-                                            "expandedNavigationSidebar"]
-                                        ? 0
-                                        : -0.5,
-                                    curve: Curves.easeInOutCubic,
-                                    child: IconButton(
-                                      padding: EdgeInsetsDirectional.all(15),
-                                      onPressed: toggleSidebar,
-                                      tooltip: (appStateSettings["expandedNavigationSidebar"] ?? true)
-                                          ? "collapse-sidebar".tr()
-                                          : "expand-sidebar".tr(),
-                                      icon: Icon(
-                                        appStateSettings["outlinedIcons"]
-                                            ? Icons.chevron_left_outlined
-                                            : Icons.chevron_left_rounded,
-                                      ),
+                                  child: IconButton(
+                                    padding: EdgeInsetsDirectional.all(15),
+                                    onPressed: toggleSidebar,
+                                    tooltip: (appStateSettings[
+                                                "expandedNavigationSidebar"] ??
+                                            true)
+                                        ? "collapse-sidebar".tr()
+                                        : "expand-sidebar".tr(),
+                                    icon: Icon(
+                                      appStateSettings["outlinedIcons"]
+                                          ? (appStateSettings[
+                                                  "expandedNavigationSidebar"]
+                                              ? Icons.chevron_left_outlined
+                                              : Icons.chevron_right_outlined)
+                                          : (appStateSettings[
+                                                  "expandedNavigationSidebar"]
+                                              ? Icons.chevron_left_rounded
+                                              : Icons.chevron_right_rounded),
                                     ),
                                   ),
                                 ),
@@ -237,14 +242,7 @@ class NavigationSidebarState extends State<NavigationSidebar> {
                                             isCalendarOpened = false;
                                           }
                                         },
-                                        child: AnimatedPadding(
-                                          duration: appStateSettings[
-                                                      "appAnimations"] !=
-                                                  AppAnimations.all.index
-                                              ? Duration.zero
-                                              : Duration(milliseconds: 250),
-                                          curve:
-                                              Curves.easeInOutCubic,
+                                        child: Padding(
                                           padding: EdgeInsetsDirectional.only(
                                             top: appStateSettings[
                                                     "expandedNavigationSidebar"]
@@ -262,12 +260,7 @@ class NavigationSidebarState extends State<NavigationSidebar> {
                                   ),
                                 ],
                               ),
-                              AnimatedContainer(
-                                duration: appStateSettings["appAnimations"] !=
-                                        AppAnimations.all.index
-                                    ? Duration.zero
-                                    : Duration(milliseconds: 250),
-                                curve: Curves.easeInOutCubic,
+                              SizedBox(
                                 height: appStateSettings[
                                         "expandedNavigationSidebar"]
                                     ? 40
@@ -312,7 +305,6 @@ class NavigationSidebarState extends State<NavigationSidebar> {
                               ),
                             ],
                           ),
-                          Spacer(),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.start,
@@ -331,15 +323,20 @@ class NavigationSidebarState extends State<NavigationSidebar> {
                             ],
                           ),
                         ],
-                    ),
                       ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
         ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
       ),
     );
   }
@@ -454,50 +451,52 @@ class SyncButton extends StatefulWidget {
 }
 
 class _SyncButtonState extends State<SyncButton> {
-  GlobalKey<RefreshButtonState> refreshButtonKey = GlobalKey();
+  ({String label, DateTime? time}) _getLatestSyncStatus() {
+    final pushedRaw = sharedPreferences.getString("pb_last_pushed");
+    final pulledRaw = sharedPreferences.getString("pb_last_pulled");
+    final DateTime? pushed = (pushedRaw != null && pushedRaw.isNotEmpty)
+        ? DateTime.tryParse(pushedRaw)?.toLocal()
+        : null;
+    final DateTime? pulled = (pulledRaw != null && pulledRaw.isNotEmpty)
+        ? DateTime.tryParse(pulledRaw)?.toLocal()
+        : null;
+
+    if (pushed != null && pulled != null) {
+      if (pushed.isAfter(pulled) || pushed.isAtSameMomentAs(pulled)) {
+        return (label: "Last push", time: pushed);
+      } else {
+        return (label: "Last pull", time: pulled);
+      }
+    } else if (pushed != null) {
+      return (label: "Last push", time: pushed);
+    } else if (pulled != null) {
+      return (label: "Last pull", time: pulled);
+    }
+    return (label: "Synced", time: getTimeLastSynced());
+  }
+
+  Future<void> _openCloudOrSignIn() async {
+    if (pocketBaseService.isLoggedIn) {
+      pushRoute(context, AccountsPage());
+    } else if (runningCloudFunctions == false) {
+      await runAllCloudFunctions(
+        context,
+        forceSignIn: true,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    Future<void> triggerManualSync() async {
-      if (runningCloudFunctions == false && !pocketBaseSyncEngine.isSyncing) {
-        refreshButtonKey.currentState?.startAnimation();
-        if (pocketBaseService.isLoggedIn) {
-          openSnackbar(SnackbarMessage(
-            title: "Syncing with cloud...",
-            description: "Transferring changes...",
-            icon: Icons.sync,
-            timeout: const Duration(seconds: 2),
-          ));
-          final res = await pocketBaseSyncEngine.syncAll();
-          openSnackbar(SnackbarMessage(
-            title: res.success ? "Sync completed" : "Sync failed",
-            description: res.message,
-            icon: res.success ? Icons.cloud_done_rounded : Icons.error_outline,
-          ));
-        } else {
-          await runAllCloudFunctions(
-            context,
-            forceSignIn: true,
-          );
-        }
-        refreshButtonKey.currentState?.startAnimation();
-      }
-    }
+    final IconData syncIcon = appStateSettings["outlinedIcons"]
+        ? Icons.cloud_sync_outlined
+        : Icons.cloud_sync_rounded;
 
-    Widget refreshButton = Opacity(
+    final Widget iconWidget = Opacity(
       opacity: 0.7,
-      child: RefreshButton(
-        key: refreshButtonKey,
-        halfAnimation: true,
-        customIcon: appStateSettings["outlinedIcons"]
-            ? Icons.cloud_sync_outlined
-            : Icons.cloud_sync_rounded,
-        flipIcon: false,
-        padding: EdgeInsetsDirectional.zero,
-        iconOnly: true,
-        onTap: triggerManualSync,
-      ),
+      child: Icon(syncIcon, size: 22),
     );
+
     return AnimatedExpanded(
       expand: pocketBaseService.isLoggedIn ||
           !(appStateSettings["currentUserEmail"] == "" ||
@@ -507,8 +506,7 @@ class _SyncButtonState extends State<SyncButton> {
             const EdgeInsetsDirectional.symmetric(horizontal: 5, vertical: 1),
         child: Tappable(
           borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 50,
-          onTap: triggerManualSync,
-          // Do not use Animated Switcher because otherwise duplicate key!
+          onTap: _openCloudOrSignIn,
           child: appStateSettings["expandedNavigationSidebar"]
               ? Padding(
                   key: ValueKey(appStateSettings["expandedNavigationSidebar"]),
@@ -516,53 +514,49 @@ class _SyncButtonState extends State<SyncButton> {
                       horizontal: 20, vertical: 13),
                   child: Row(
                     children: [
-                      refreshButton,
-                      SizedBox(width: 15),
+                      iconWidget,
+                      const SizedBox(width: 15),
                       Flexible(
-                        child: AnimatedSwitcher(
-                          duration: Duration(milliseconds: 500),
-                          child: SizedBox(
-                            key: ValueKey(appStateSettings["lastSynced"]),
-                            child: TimerBuilder.periodic(
-                              Duration(seconds: 5),
-                              builder: (context) {
-                                DateTime? dateTimeLastSynced =
-                                    getTimeLastSynced();
-                                int diff = DateTime.now()
-                                    .difference(
-                                        dateTimeLastSynced ?? DateTime.now())
-                                    .inDays;
-                                return TextFont(
-                                  textAlign: TextAlign.start,
-                                  textColor: diff > 1
-                                      ? Theme.of(context)
-                                          .colorScheme
-                                          .onErrorContainer
-                                          .withOpacity(0.5)
-                                      : getColor(context, "textLight"),
-                                  fontSize: 13,
-                                  maxLines: 3,
-                                  text: "synced".tr() +
-                                      " " +
-                                      (dateTimeLastSynced == null
-                                          ? "never".tr()
-                                          : getTimeAgo(dateTimeLastSynced)),
-                                );
-                              },
-                            ),
-                          ),
+                        child: TimerBuilder.periodic(
+                          const Duration(seconds: 5),
+                          builder: (context) {
+                            final status = _getLatestSyncStatus();
+                            final DateTime? latestTime = status.time;
+                            final int diff = DateTime.now()
+                                .difference(latestTime ?? DateTime.now())
+                                .inDays;
+                            final String text = latestTime == null
+                                ? "synced".tr() + " " + "never".tr()
+                                : "${status.label} ${getTimeAgo(latestTime)}";
+                            return TextFont(
+                              textAlign: TextAlign.start,
+                              textColor: diff > 1
+                                  ? Theme.of(context)
+                                      .colorScheme
+                                      .onErrorContainer
+                                      .withOpacity(0.5)
+                                  : getColor(context, "textLight"),
+                              fontSize: 13,
+                              maxLines: 3,
+                              text: text,
+                            );
+                          },
                         ),
                       ),
                     ],
                   ),
                 )
-              : Padding(
-                  key: ValueKey(appStateSettings["expandedNavigationSidebar"]),
-                  padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: 0, vertical: 13),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [refreshButton],
+              : Tooltip(
+                  message: "Cloud",
+                  child: Padding(
+                    key:
+                        ValueKey(appStateSettings["expandedNavigationSidebar"]),
+                    padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: 0, vertical: 13),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [iconWidget],
+                    ),
                   ),
                 ),
         ),
@@ -677,53 +671,39 @@ class NavigationSidebarButton extends StatelessWidget {
             }
             onTap();
           },
-          child: AnimatedSizeSwitcher(
-            sizeDuration:
-                appStateSettings["appAnimations"] != AppAnimations.all.index
-                    ? Duration.zero
-                    : Duration(milliseconds: 250),
-            switcherDuration:
-                appStateSettings["appAnimations"] != AppAnimations.all.index
-                    ? Duration.zero
-                    : Duration(milliseconds: 250),
-            child: appStateSettings["expandedNavigationSidebar"]
-                ? Padding(
-                    key:
-                        ValueKey(appStateSettings["expandedNavigationSidebar"]),
-                    padding: EdgeInsetsDirectional.symmetric(
-                      horizontal: 20,
-                      vertical: 13,
-                    ),
-                    child: Row(
-                      children: [
-                        iconWidget,
-                        SizedBox(width: 15),
-                        Expanded(
-                          child: TextFont(
-                            text: label.capitalizeFirst,
-                            fontSize: 16,
-                            maxLines: 1,
-                            overflow: TextOverflow.clip,
-                            softWrap: false,
-                          ),
-                        ),
-                        trailing,
-                      ],
-                    ),
-                  )
-                : Padding(
-                    key:
-                        ValueKey(appStateSettings["expandedNavigationSidebar"]),
-                    padding: EdgeInsetsDirectional.symmetric(
-                      horizontal: 0,
-                      vertical: 13,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [iconWidget],
-                    ),
+          child: appStateSettings["expandedNavigationSidebar"]
+              ? Padding(
+                  padding: EdgeInsetsDirectional.symmetric(
+                    horizontal: 20,
+                    vertical: 13,
                   ),
-          ),
+                  child: Row(
+                    children: [
+                      iconWidget,
+                      SizedBox(width: 15),
+                      Expanded(
+                        child: TextFont(
+                          text: label.capitalizeFirst,
+                          fontSize: 16,
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                          softWrap: false,
+                        ),
+                      ),
+                      trailing,
+                    ],
+                  ),
+                )
+              : Padding(
+                  padding: EdgeInsetsDirectional.symmetric(
+                    horizontal: 0,
+                    vertical: 13,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [iconWidget],
+                  ),
+                ),
         ),
       ),
     );

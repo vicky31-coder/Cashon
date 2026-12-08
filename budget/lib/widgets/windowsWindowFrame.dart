@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:io';
+import 'package:budget/widgets/navigationFramework.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:window_manager/legacy.dart';
@@ -68,11 +69,7 @@ class WindowsWindowFrame extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     final outerBgColor =
-        isDark ? const Color(0xFF111317) : const Color(0xFFE8EBF0);
-    final cardBgColor = theme.canvasColor;
-    final borderColor = isDark
-        ? Colors.white.withOpacity(0.08)
-        : Colors.black.withOpacity(0.06);
+        isDark ? const Color(0xFF0F1115) : const Color(0xFFE8EBF0);
 
     return ColoredBox(
       color: outerBgColor,
@@ -80,34 +77,7 @@ class WindowsWindowFrame extends StatelessWidget {
         children: [
           const RepaintBoundary(child: WindowsTitleBar()),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(
-                left: 10,
-                right: 10,
-                bottom: 10,
-                top: 0,
-              ),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: cardBgColor,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: borderColor, width: 1.0),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return MediaQuery(
-                      data: MediaQuery.of(context).copyWith(
-                        size: Size(constraints.maxWidth, constraints.maxHeight),
-                      ),
-                      child: RepaintBoundary(
-                        child: child,
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
+            child: child,
           ),
         ],
       ),
@@ -158,6 +128,16 @@ class _WindowsTitleBarState extends State<WindowsTitleBar> with WindowListener {
   }
 
   @override
+  void onWindowClose() async {
+    final bool shouldClose = await confirmExitIfUnsyncedChanges(
+      navigatorKey.currentContext ?? context,
+    );
+    if (shouldClose) {
+      await windowManager.destroy();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final bool isTiling = isTilingWindowManager();
 
@@ -186,7 +166,7 @@ class _WindowsTitleBarState extends State<WindowsTitleBar> with WindowListener {
 
     return Container(
       height: 32,
-      padding: const EdgeInsets.only(left: 10, right: 12),
+      padding: const EdgeInsets.only(left: 10, right: 4),
       child: Row(
         children: [
           Expanded(
@@ -207,119 +187,114 @@ class _WindowsTitleBarState extends State<WindowsTitleBar> with WindowListener {
               ),
             ),
           ),
-          _MacOsWindowButtons(isMaximized: _isMaximized),
+          _WindowsCaptionButtons(isMaximized: _isMaximized),
         ],
       ),
     );
   }
 }
 
-class _MacOsWindowButtons extends StatefulWidget {
+class _WindowsCaptionButtons extends StatelessWidget {
   final bool isMaximized;
 
-  const _MacOsWindowButtons({
+  const _WindowsCaptionButtons({
     Key? key,
     required this.isMaximized,
   }) : super(key: key);
 
   @override
-  State<_MacOsWindowButtons> createState() => _MacOsWindowButtonsState();
-}
-
-class _MacOsWindowButtonsState extends State<_MacOsWindowButtons> {
-  bool _isGroupHovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isGroupHovered = true),
-      onExit: (_) => setState(() => _isGroupHovered = false),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Minimize (Yellow)
-          _MacOsDotButton(
-            color: const Color(0xFFFFBD2E),
-            borderColor: const Color(0xFFDEA123),
-            icon: Icons.remove_rounded,
-            iconColor: const Color(0xFF5A3C00),
-            showGlyph: _isGroupHovered,
-            onTap: () => windowManager.minimize(),
-          ),
-          const SizedBox(width: 8),
-          // Maximize / Restore (Green)
-          _MacOsDotButton(
-            color: const Color(0xFF27C93F),
-            borderColor: const Color(0xFF1AAB29),
-            icon: widget.isMaximized
-                ? Icons.unfold_less_rounded
-                : Icons.unfold_more_rounded,
-            iconColor: const Color(0xFF004D11),
-            showGlyph: _isGroupHovered,
-            onTap: () async {
-              if (widget.isMaximized) {
-                await windowManager.unmaximize();
-              } else {
-                await windowManager.maximize();
-              }
-            },
-          ),
-          const SizedBox(width: 8),
-          // Close (Red)
-          _MacOsDotButton(
-            color: const Color(0xFFFF5F56),
-            borderColor: const Color(0xFFE0443E),
-            icon: Icons.close_rounded,
-            iconColor: const Color(0xFF4A0002),
-            showGlyph: _isGroupHovered,
-            onTap: () => windowManager.close(),
-          ),
-        ],
-      ),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconColor = isDark ? Colors.white.withOpacity(0.85) : Colors.black87;
+    final hoverBg = isDark
+        ? Colors.white.withOpacity(0.08)
+        : Colors.black.withOpacity(0.06);
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _WindowCaptionButton(
+          icon: Icons.remove_rounded,
+          iconSize: 16,
+          iconColor: iconColor,
+          hoverBg: hoverBg,
+          onTap: () => windowManager.minimize(),
+        ),
+        _WindowCaptionButton(
+          icon: isMaximized
+              ? Icons.filter_none_rounded
+              : Icons.crop_square_rounded,
+          iconSize: isMaximized ? 13 : 15,
+          iconColor: iconColor,
+          hoverBg: hoverBg,
+          onTap: () async {
+            if (isMaximized) {
+              await windowManager.unmaximize();
+            } else {
+              await windowManager.maximize();
+            }
+          },
+        ),
+        _WindowCaptionButton(
+          icon: Icons.close_rounded,
+          iconSize: 16,
+          iconColor: iconColor,
+          hoverBg: const Color(0xFFE81123),
+          hoverIconColor: Colors.white,
+          onTap: () => windowManager.close(),
+        ),
+      ],
     );
   }
 }
 
-class _MacOsDotButton extends StatelessWidget {
-  final Color color;
-  final Color borderColor;
+class _WindowCaptionButton extends StatefulWidget {
   final IconData icon;
+  final double iconSize;
   final Color iconColor;
-  final bool showGlyph;
+  final Color hoverBg;
+  final Color? hoverIconColor;
   final VoidCallback onTap;
 
-  const _MacOsDotButton({
-    required this.color,
-    required this.borderColor,
+  const _WindowCaptionButton({
     required this.icon,
+    required this.iconSize,
     required this.iconColor,
-    required this.showGlyph,
+    required this.hoverBg,
+    this.hoverIconColor,
     required this.onTap,
   });
 
   @override
+  State<_WindowCaptionButton> createState() => _WindowCaptionButtonState();
+}
+
+class _WindowCaptionButtonState extends State<_WindowCaptionButton> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 13,
-        height: 13,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: borderColor,
-            width: 0.6,
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 100),
+          width: 40,
+          height: 28,
+          decoration: BoxDecoration(
+            color: _hovered ? widget.hoverBg : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
           ),
-        ),
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 120),
-          opacity: showGlyph ? 0.9 : 0.0,
           child: Center(
             child: Icon(
-              icon,
-              size: 8.5,
-              color: iconColor,
+              widget.icon,
+              size: widget.iconSize,
+              color: _hovered
+                  ? (widget.hoverIconColor ?? widget.iconColor)
+                  : widget.iconColor,
             ),
           ),
         ),

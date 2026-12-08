@@ -127,18 +127,36 @@ class PocketBaseSyncEngine {
   factory PocketBaseSyncEngine() => _instance;
   PocketBaseSyncEngine._internal();
 
+  static const String _unsyncedChangesPrefKey = "pb_has_unsynced_changes";
+
   bool isSyncing = false;
   Timer? _debounceTimer;
 
-  void triggerDebouncedSync({Duration delay = const Duration(seconds: 4)}) {
+  final ValueNotifier<bool> hasUnsyncedChangesNotifier = ValueNotifier<bool>(
+    sharedPreferences.getBool(_unsyncedChangesPrefKey) ?? false,
+  );
+
+  bool get hasUnsyncedChanges => hasUnsyncedChangesNotifier.value;
+
+  void markLocalChange() {
+    if (isSyncing) return;
     if (!pocketBaseService.isLoggedIn) return;
+    if (!hasUnsyncedChangesNotifier.value) {
+      hasUnsyncedChangesNotifier.value = true;
+      sharedPreferences.setBool(_unsyncedChangesPrefKey, true);
+    }
+  }
+
+  Future<void> clearUnsyncedChanges() async {
+    hasUnsyncedChangesNotifier.value = false;
+    await sharedPreferences.setBool(_unsyncedChangesPrefKey, false);
+  }
+
+  void triggerDebouncedSync({Duration delay = const Duration(seconds: 4)}) {
+    // Manual Git-style Push/Pull mode: do not auto-sync in the background.
+    // Track that a local edit occurred so the app can warn before closing.
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(delay, () async {
-      if (!isSyncing && pocketBaseService.isLoggedIn) {
-        debugPrint("PocketBase: executing debounced auto-sync");
-        await syncAll();
-      }
-    });
+    markLocalChange();
   }
 
   bool _shouldSkipRemoteUpdate({
@@ -236,6 +254,7 @@ class PocketBaseSyncEngine {
           "pb_last_pushed", syncStartTime.toIso8601String());
       await sharedPreferences.setString(
           "pb_last_sync", syncStartTime.toIso8601String());
+      await clearUnsyncedChanges();
 
       await addSyncHistory(SyncHistoryEntry(
         id: syncStartTime.millisecondsSinceEpoch.toString(),
@@ -395,6 +414,7 @@ class PocketBaseSyncEngine {
           "pb_last_pushed", syncStartTime.toIso8601String());
       await sharedPreferences.setString(
           "pb_last_sync", syncStartTime.toIso8601String());
+      await clearUnsyncedChanges();
 
       await addSyncHistory(SyncHistoryEntry(
         id: syncStartTime.millisecondsSinceEpoch.toString(),

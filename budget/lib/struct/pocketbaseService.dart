@@ -244,6 +244,7 @@ class PocketBaseService extends ChangeNotifier {
     await sharedPreferences.remove("pb_last_sync");
     await sharedPreferences.remove("pb_last_pushed");
     await sharedPreferences.remove("pb_last_pulled");
+    await sharedPreferences.remove("pb_has_unsynced_changes");
     _safeNotifyListeners();
   }
 }

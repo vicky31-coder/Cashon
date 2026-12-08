@@ -19,7 +19,6 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/pocketbaseService.dart';
-import 'package:budget/struct/pocketbaseSync.dart';
 import 'package:budget/struct/notificationsGlobal.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/globalLoadingProgress.dart';
@@ -77,6 +76,7 @@ void main() async {
         titleBarStyle: TitleBarStyle.hidden,
       );
       windowManager.waitUntilReadyToShow(windowOptions, () async {
+        await windowManager.setPreventClose(true);
         await windowManager.show();
         await windowManager.focus();
       });
@@ -111,11 +111,6 @@ class _InitializeAppState extends State<InitializeApp> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (pocketBaseService.isLoggedIn && !pocketBaseSyncEngine.isSyncing) {
-        pocketBaseSyncEngine.syncAll();
-      }
-    });
   }
 
   void refreshAppState() {
@@ -151,28 +146,67 @@ class App extends StatelessWidget {
       scrollBehavior: ScrollBehaviorOverride(),
       themeMode: getSettingConstants(appStateSettings)["theme"],
       home: HandleWillPopScope(
-        child: Stack(
-          children: [
-            Row(
+        child: Builder(
+          builder: (context) {
+            final bool isDesktopOrWebShell =
+                kIsWeb || Platform.isWindows || Platform.isLinux;
+            final theme = Theme.of(context);
+            final bool isDark = theme.brightness == Brightness.dark;
+            final Color outerBgColor = isDark
+                ? const Color(0xFF0F1115)
+                : const Color(0xFFE8EBF0);
+            final Color borderColor = isDark
+                ? Colors.white.withOpacity(0.08)
+                : Colors.black.withOpacity(0.06);
+
+            final Widget bodyContent = Stack(
               children: [
-                ListenableBuilder(
-                  listenable: pocketBaseService,
-                  builder: (context, _) =>
-                      NavigationSidebar(key: sidebarStateKey),
-                ),
-                Expanded(
-                    child: Stack(
-                  children: [
-                    InitialPageRouteNavigator(),
-                    GlobalSnackbar(key: snackbarKey),
-                  ],
-                )),
+                InitialPageRouteNavigator(),
+                GlobalSnackbar(key: snackbarKey),
               ],
-            ),
-            EnableSignInWithGoogleFlyIn(),
-            GlobalLoadingIndeterminate(key: loadingIndeterminateKey),
-            GlobalLoadingProgress(key: loadingProgressKey),
-          ],
+            );
+
+            final Widget separatedBody = isDesktopOrWebShell
+                ? Padding(
+                    padding: EdgeInsets.only(
+                      right: 10,
+                      bottom: 10,
+                      top: kIsWeb ? 10 : 0,
+                      left: getWidthNavigationSidebar(context) > 0 ? 0 : 10,
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: theme.canvasColor,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: borderColor, width: 1.0),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: RepaintBoundary(child: bodyContent),
+                    ),
+                  )
+                : bodyContent;
+
+            return ColoredBox(
+              color: isDesktopOrWebShell ? outerBgColor : Colors.transparent,
+              child: Stack(
+                children: [
+                  Row(
+                    children: [
+                      ListenableBuilder(
+                        listenable: pocketBaseService,
+                        builder: (context, _) =>
+                            NavigationSidebar(key: sidebarStateKey),
+                      ),
+                      Expanded(child: separatedBody),
+                    ],
+                  ),
+                  EnableSignInWithGoogleFlyIn(),
+                  GlobalLoadingIndeterminate(key: loadingIndeterminateKey),
+                  GlobalLoadingProgress(key: loadingProgressKey),
+                ],
+              ),
+            );
+          },
         ),
       ),
       builder: (context, child) {

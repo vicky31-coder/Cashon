@@ -34,6 +34,7 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/pocketbaseService.dart';
+import 'package:budget/struct/pocketbaseSync.dart';
 import 'package:budget/struct/quickActions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/shareBudget.dart';
@@ -232,6 +233,62 @@ class PageNavigationFrameworkSafeArea extends StatelessWidget {
   }
 }
 
+bool _isExitConfirmationOpen = false;
+
+Future<bool> confirmExitIfUnsyncedChanges(BuildContext? context) async {
+  if (_isExitConfirmationOpen) return false;
+  if (!pocketBaseService.isLoggedIn ||
+      !pocketBaseSyncEngine.hasUnsyncedChanges) {
+    return true;
+  }
+  final BuildContext? dialogContext = context ?? navigatorKey.currentContext;
+  if (dialogContext == null) return true;
+
+  _isExitConfirmationOpen = true;
+  try {
+    final dynamic action = await openPopup<String>(
+      dialogContext,
+      icon: appStateSettings["outlinedIcons"]
+          ? Icons.cloud_off_outlined
+          : Icons.cloud_off_rounded,
+      title: "Unsynced Changes",
+      description:
+          "You have local changes that haven't been pushed to the cloud yet. Are you sure you want to leave?",
+      onCancelLabel: "Stay",
+      onCancel: () => popRoute(dialogContext, "stay"),
+      onExtraLabel: "Push & Exit",
+      onExtra: () => popRoute(dialogContext, "push"),
+      onSubmitLabel: "Leave Anyway",
+      onSubmit: () => popRoute(dialogContext, "leave"),
+    );
+
+    if (action == "leave") {
+      return true;
+    }
+    if (action == "push") {
+      openSnackbar(SnackbarMessage(
+        title: "Pushing to cloud...",
+        description: "Uploading local changes...",
+        icon: Icons.cloud_upload_rounded,
+        timeout: const Duration(seconds: 2),
+      ));
+      final res = await pocketBaseSyncEngine.pushAll();
+      if (res.success) {
+        return true;
+      }
+      openSnackbar(SnackbarMessage(
+        title: "Push Failed",
+        description: res.message,
+        icon: Icons.error_outline,
+      ));
+      return false;
+    }
+    return false;
+  } finally {
+    _isExitConfirmationOpen = false;
+  }
+}
+
 class HandleWillPopScope extends StatelessWidget {
   const HandleWillPopScope({required this.child, super.key});
   final Widget child;
@@ -255,7 +312,9 @@ class HandleWillPopScope extends StatelessWidget {
         // Allow the back button to exit the app when on home
         if (notEmpty <= 0) {
           if (pageNavigationFrameworkKey.currentState?.currentPage == 0) {
-            return true;
+            return await confirmExitIfUnsyncedChanges(
+              navigatorKey.currentContext ?? context,
+            );
           } else {
             // Allow back button deselect a selected category first on All Spending page
             if (pageNavigationFrameworkKey.currentState?.currentPage == 7 &&

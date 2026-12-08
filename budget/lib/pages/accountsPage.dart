@@ -35,28 +35,48 @@ class AccountsPage extends StatefulWidget {
 }
 
 class AccountsPageState extends State<AccountsPage> {
-  bool isSyncing = false;
+  bool isPushing = false;
+  bool isPulling = false;
+  bool get isBusy => isPushing || isPulling;
 
   void refreshState() {
     setState(() {});
   }
 
-  Future<void> _triggerUnifiedSync({bool forceFull = false}) async {
-    if (isSyncing) return;
-    setState(() => isSyncing = true);
+  Future<void> _triggerPush() async {
+    if (isBusy) return;
+    setState(() => isPushing = true);
     openSnackbar(SnackbarMessage(
-      title: forceFull ? "Full sync in progress..." : "Sync in progress...",
-      description: "Transferring changes with cloud...",
-      icon: Icons.sync,
+      title: "Pushing to cloud...",
+      description: "Uploading local changes...",
+      icon: Icons.cloud_upload_rounded,
       timeout: const Duration(seconds: 2),
     ));
-    final res = await pocketBaseSyncEngine.syncAll(forceFullSync: forceFull);
+    final res = await pocketBaseSyncEngine.pushAll();
     if (mounted) {
-      setState(() => isSyncing = false);
+      setState(() => isPushing = false);
       openSnackbar(SnackbarMessage(
-        title: res.success
-            ? (forceFull ? "Full Sync Completed" : "Sync Completed")
-            : "Sync Failed",
+        title: res.success ? "Push Completed" : "Push Failed",
+        description: res.message,
+        icon: res.success ? Icons.cloud_done_rounded : Icons.error_outline,
+      ));
+    }
+  }
+
+  Future<void> _triggerPull() async {
+    if (isBusy) return;
+    setState(() => isPulling = true);
+    openSnackbar(SnackbarMessage(
+      title: "Pulling from cloud...",
+      description: "Downloading cloud changes...",
+      icon: Icons.cloud_download_rounded,
+      timeout: const Duration(seconds: 2),
+    ));
+    final res = await pocketBaseSyncEngine.pullAll();
+    if (mounted) {
+      setState(() => isPulling = false);
+      openSnackbar(SnackbarMessage(
+        title: res.success ? "Pull Completed" : "Pull Failed",
         description: res.message,
         icon: res.success ? Icons.cloud_done_rounded : Icons.error_outline,
       ));
@@ -74,11 +94,24 @@ class AccountsPageState extends State<AccountsPage> {
         : getColor(context, "lightDarkAccent");
   }
 
+  String _formatCompactTimestamp(String key) {
+    final raw = sharedPreferences.getString(key);
+    if (raw == null || raw.isEmpty) return "Never";
+    final parsed = DateTime.tryParse(raw)?.toLocal();
+    if (parsed == null) return "Never";
+    return getTimeAgo(parsed);
+  }
+
+  String _formatTimestamp(String key) {
+    final raw = sharedPreferences.getString(key);
+    if (raw == null || raw.isEmpty) return "Never";
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return "Never";
+    return DateFormat('dd MMM yyyy, hh:mm a').format(parsed.toLocal());
+  }
+
   String _formatLastSynced() {
-    final lastSync = sharedPreferences.getString("pb_last_sync");
-    if (lastSync == null) return "Never";
-    return DateFormat('dd MMM yyyy, hh:mm a')
-        .format(DateTime.parse(lastSync).toLocal());
+    return _formatTimestamp("pb_last_sync");
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
@@ -338,53 +371,56 @@ class AccountsPageState extends State<AccountsPage> {
                                 padding: EdgeInsetsDirectional.zero,
                               ),
                               const SizedBox(height: 20),
-                              _SyncActionButton(
-                                title: "Sync Now",
-                                subtitle: isSyncing
-                                    ? "Synchronizing with cloud..."
-                                    : "Pull cloud updates & push local changes",
-                                icon: appStateSettings["outlinedIcons"]
-                                    ? Icons.sync_outlined
-                                    : Icons.sync_rounded,
-                                isPrimary: true,
-                                isLoading: isSyncing,
-                                onTap: () =>
-                                    _triggerUnifiedSync(forceFull: false),
-                              ),
-                              const SizedBox(height: 12),
-                              _SyncActionButton(
-                                title: "Full Sync",
-                                subtitle: isSyncing
-                                    ? "Synchronizing all records..."
-                                    : "Force full bidirectional sync of all records",
-                                icon: appStateSettings["outlinedIcons"]
-                                    ? Icons.cloud_sync_outlined
-                                    : Icons.cloud_sync_rounded,
-                                isPrimary: false,
-                                isLoading: isSyncing,
-                                onTap: () =>
-                                    _triggerUnifiedSync(forceFull: true),
-                              ),
-                              const SizedBox(height: 12),
-                              _SyncActionButton(
-                                title: "Sync History",
-                                subtitle: history.isEmpty
-                                    ? "No sync activity yet"
-                                    : "${history.length} ${history.length == 1 ? 'entry' : 'entries'} • Last synced: ${_formatLastSynced()}",
-                                icon: appStateSettings["outlinedIcons"]
-                                    ? Icons.history_outlined
-                                    : Icons.history_rounded,
-                                isPrimary: false,
-                                isLoading: false,
-                                trailing: Icon(
-                                  appStateSettings["outlinedIcons"]
-                                      ? Icons.chevron_right_outlined
-                                      : Icons.chevron_right_rounded,
-                                  size: 20,
-                                  color: getColor(context, "textLight"),
-                                ),
-                                onTap: () =>
-                                    _openSyncHistoryBottomSheet(context),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _SyncTileButton(
+                                      title: "Push",
+                                      subtitle: isPushing
+                                          ? "Pushing..."
+                                          : _formatCompactTimestamp(
+                                              "pb_last_pushed"),
+                                      icon: appStateSettings["outlinedIcons"]
+                                          ? Icons.cloud_upload_outlined
+                                          : Icons.cloud_upload_rounded,
+                                      isPrimary: true,
+                                      isLoading: isPushing,
+                                      onTap: isBusy ? () {} : _triggerPush,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: _SyncTileButton(
+                                      title: "Pull",
+                                      subtitle: isPulling
+                                          ? "Pulling..."
+                                          : _formatCompactTimestamp(
+                                              "pb_last_pulled"),
+                                      icon: appStateSettings["outlinedIcons"]
+                                          ? Icons.cloud_download_outlined
+                                          : Icons.cloud_download_rounded,
+                                      isPrimary: false,
+                                      isLoading: isPulling,
+                                      onTap: isBusy ? () {} : _triggerPull,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: _SyncTileButton(
+                                      title: "History",
+                                      subtitle: history.isEmpty
+                                          ? "No logs"
+                                          : "${history.length} ${history.length == 1 ? 'log' : 'logs'}",
+                                      icon: appStateSettings["outlinedIcons"]
+                                          ? Icons.history_outlined
+                                          : Icons.history_rounded,
+                                      isPrimary: false,
+                                      isLoading: false,
+                                      onTap: () =>
+                                          _openSyncHistoryBottomSheet(context),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -830,31 +866,27 @@ class _SyncHistoryItem extends StatelessWidget {
   }
 }
 
-class _SyncActionButton extends StatelessWidget {
+class _SyncTileButton extends StatelessWidget {
   final String title;
   final String subtitle;
   final IconData icon;
   final bool isLoading;
   final bool isPrimary;
   final VoidCallback onTap;
-  final VoidCallback? onLongPress;
-  final Widget? trailing;
 
-  const _SyncActionButton({
+  const _SyncTileButton({
     required this.title,
     required this.subtitle,
     required this.icon,
     required this.isLoading,
     required this.isPrimary,
     required this.onTap,
-    this.onLongPress,
-    this.trailing,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final double borderRadius = getPlatform() == PlatformOS.isIOS ? 10 : 15;
+    final double borderRadius = getPlatform() == PlatformOS.isIOS ? 12 : 16;
     final Color iconFgColor =
         isPrimary ? theme.colorScheme.primary : theme.colorScheme.secondary;
 
@@ -862,68 +894,62 @@ class _SyncActionButton extends StatelessWidget {
       color: Colors.transparent,
       borderRadius: borderRadius,
       onTap: isLoading ? () {} : onTap,
-      onLongPress: isLoading ? null : onLongPress,
       child: OutlinedContainer(
         filled: isPrimary,
         borderRadius: borderRadius,
         borderColor: isPrimary
             ? theme.colorScheme.primary.withOpacity(0.55)
             : null,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: 16,
-            vertical: 14,
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsetsDirectional.all(10),
-                decoration: BoxDecoration(
-                  color: iconFgColor.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: isLoading
-                    ? SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
+        child: SizedBox(
+          height: 112,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 10,
+              vertical: 12,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsetsDirectional.all(9),
+                  decoration: BoxDecoration(
+                    color: iconFgColor.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: isLoading
+                      ? SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: iconFgColor,
+                          ),
+                        )
+                      : Icon(
+                          icon,
+                          size: 22,
                           color: iconFgColor,
                         ),
-                      )
-                    : Icon(
-                        icon,
-                        size: 23,
-                        color: iconFgColor,
-                      ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextFont(
-                      text: title,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    const SizedBox(height: 2),
-                    TextFont(
-                      text: subtitle,
-                      fontSize: 12,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textColor: getColor(context, "textLight"),
-                    ),
-                  ],
                 ),
-              ),
-              if (trailing != null) ...[
-                const SizedBox(width: 8),
-                trailing!,
+                const SizedBox(height: 8),
+                TextFont(
+                  text: title,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                ),
+                const SizedBox(height: 2),
+                TextFont(
+                  text: subtitle,
+                  fontSize: 11,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  textColor: getColor(context, "textLight"),
+                ),
               ],
-            ],
+            ),
           ),
         ),
       ),

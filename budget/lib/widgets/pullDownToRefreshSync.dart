@@ -137,11 +137,11 @@ class _PullDownToRefreshSyncState extends State<PullDownToRefreshSync>
   _refreshSync() async {
     _animationController.reverse();
     if (pocketBaseService.isLoggedIn && !pocketBaseSyncEngine.isSyncing) {
-      final res = await pocketBaseSyncEngine.syncAll();
+      final res = await pocketBaseSyncEngine.pullAll();
       openSnackbar(SnackbarMessage(
-        title: res.success ? "Sync completed" : "Sync failed",
+        title: res.success ? "Pull completed" : "Pull failed",
         description: res.message,
-        icon: res.success ? Icons.cloud_done_rounded : Icons.error_outline,
+        icon: res.success ? Icons.cloud_download_rounded : Icons.error_outline,
       ));
     } else if (runningCloudFunctions == false) {
       await runAllCloudFunctions(context);
